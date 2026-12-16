@@ -4,7 +4,7 @@ El backend integrado utiliza sesiones de servidor con cookies y protección CSRF
 
 ## Desarrollo local
 
-La guía de integración utiliza el frontend en `http://127.0.0.1:5173` y la API en `http://127.0.0.1:8081/api`, con `PORT=8081` en el backend. Configure ambos puertos de forma coherente siguiendo [INTEGRACION.md](INTEGRACION.md).
+La guía de integración utiliza el frontend en `http://127.0.0.1:5173` y la API en `http://127.0.0.1:8081/api`, con `PORT=8081` en el backend. Configure ambos puertos de forma coherente siguiendo [DESARROLLO.md](DESARROLLO.md).
 
 Todas las solicitudes del cliente incluyen `credentials: "include"`. El navegador conserva las cookies enviadas por el servidor. El frontend mantiene el usuario autenticado en su estado y no guarda el identificador de sesión en `localStorage`.
 
@@ -39,4 +39,4 @@ En Docker, Nginx sirve la aplicación y reenvía `/api/` al servicio, de modo qu
 4. Confirmar que la operación actualiza el inventario y el historial.
 5. Cerrar sesión y comprobar que `/auth/me` devuelve `401`.
 
-El contrato de rutas y permisos está en [README-frontend-integracion.md](README-frontend-integracion.md).
+El contrato de rutas y permisos está en [API.md](API.md).

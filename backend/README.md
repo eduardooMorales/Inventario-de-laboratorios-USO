@@ -13,7 +13,7 @@ mvn -B -ntp package
 
 ## Desarrollo local
 
-La base debe estar creada con el esquema y permisos del proyecto. Copiar `.env.example` a `.env` y completar la contraseña de la base local. El ejemplo configura `PORT=8081`. Iniciar con `mvn quarkus:dev`; la API queda en `http://127.0.0.1:8081/api` y la comprobación básica en `/api/health`. Configurar el frontend con ese mismo puerto, siguiendo [INTEGRACION.md](../docs/INTEGRACION.md).
+La base debe estar creada con el esquema y permisos del proyecto. Copiar `.env.example` a `.env` y completar la contraseña de la base local. El ejemplo configura `PORT=8081`. Iniciar con `mvn quarkus:dev`; la API queda en `http://127.0.0.1:8081/api` y la comprobación básica en `/api/health`. Configurar el frontend con ese mismo puerto, siguiendo [DESARROLLO.md](../docs/DESARROLLO.md).
 
 El alta del administrador y la inicialización de una instalación nueva están documentadas en [despliegue](../despliegue/README.md). Los cambios de esquema manuales están en `src/main/resources/db/manual` y ya se incluyen en la instalación limpia.
 

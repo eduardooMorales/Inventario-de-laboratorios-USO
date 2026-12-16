@@ -70,7 +70,7 @@ Las columnas de marca/modelo y fotografía están incluidas en la instalación l
 
 ## Referencias
 
-- [Contrato detallado](README-frontend-integracion.md).
-- [Sesiones y cookies](README-sesion-y-cookies.md).
+- [Contrato detallado](API.md).
+- [Sesiones y cookies](SESIONES.md).
 - [Instalación nueva en Ubuntu](../despliegue/README.md).
-- [Comprobaciones y estado de la instalación](ESTADO_DEL_PROYECTO.md).
+- [Comprobaciones y estado de la instalación](VERIFICACION.md).

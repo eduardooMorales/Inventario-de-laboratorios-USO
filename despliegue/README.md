@@ -1,12 +1,12 @@
-# Instalación de prueba en Ubuntu
+# Instalación en Ubuntu
 
-Este directorio permite construir el sistema desde el código fuente del repositorio. Usa Ubuntu 24.04, Docker Engine y Docker Compose. Los contenedores ejecutan Java 21, Nginx y PostgreSQL 18.7.
+Este directorio permite construir el sistema desde el código fuente del repositorio. Usa Ubuntu 24.04, Git, OpenSSL, Docker Engine con Buildx y Docker Compose. Los contenedores ejecutan Java 21, Nginx y PostgreSQL 18.7.
 
 ## Alcance
 
-Estas instrucciones son para una instalación nueva y una base limpia. En el VPS de prueba ya instalado no se deben repetir, crear otras contraseñas o reemplazar archivos sin respaldar y revisar la migración de la instalación existente.
+Estas instrucciones corresponden a una instalación nueva con una base limpia. Para actualizar una instalación existente, conserve sus datos y configuración y prepare el respaldo y el procedimiento de actualización correspondiente.
 
-El código del repositorio se compila durante `docker compose build`. El paquete compilado utilizado inicialmente en el VPS es una entrega anterior separada. La compilación completa de estas imágenes desde GitHub debe comprobarse en Ubuntu antes de sustituir una instalación existente.
+El código se compila al construir las imágenes de los servicios. Consulte [Verificación](../docs/VERIFICACION.md) para conocer las comprobaciones documentadas y el recorrido de aceptación de una instalación nueva.
 
 ## Instalación nueva
 

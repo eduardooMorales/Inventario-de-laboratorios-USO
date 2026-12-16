@@ -22,3 +22,11 @@ outputs/
 *.docx
 *.xlsx
 *.class
+
+# Archivos locales de entrega y credenciales privadas
+*.bundle
+*.parcial
+*.zip
+*.pdf
+*.pem
+*.key

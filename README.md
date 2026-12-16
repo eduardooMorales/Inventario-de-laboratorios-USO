@@ -1,80 +1,93 @@
-# Sistema de inventario de laboratorios de la Universidad de Sonsonate
+# Inventario de laboratorios USO
 
-Aplicación web para consultar y registrar recursos de cuatro laboratorios. Este repositorio reúne el frontend, el servicio de inventario, los scripts de una base limpia y las instrucciones de instalación de prueba en Ubuntu.
+Sistema web de inventario de la Universidad de Sonsonate para registrar y consultar equipos, herramientas, materiales, consumibles y kits de cuatro laboratorios. Reúne frontend, backend, pruebas y archivos de instalación en un mismo repositorio.
 
-El repositorio **Inventario-de-laboratorios-USO** reúne los componentes del sistema y la documentación para su instalación y mantenimiento.
+## Funciones
 
-## Laboratorios y funciones
+- Inventario separado por laboratorio, con búsquedas, filtros y detalle del artículo.
+- Clasificación por área y subcategoría; características, marca/modelo y control individual o por cantidad.
+- Entradas, consumos, traslados, bajas y ajustes por conteo con historial de operaciones.
+- Alertas de existencia mínima y consulta de cantidades utilizables y vencidas.
+- Reportes y exportación CSV.
+- Acceso por cuenta, perfil con fotografía y registro de instructores desde el administrador.
 
-| Laboratorio | Nombre | Actividad de referencia |
+| Laboratorio | Nombre | Actividad |
 | --- | --- | --- |
-| 01 | LATI | Visores Meta Quest |
-| 02 | LABIOT | Electrónica |
-| 03 | LABI40 | Máquinas CNC y herramientas |
-| 04 | LABSTEAM | Prácticas de química |
+| 01 | LATI | Visores Meta Quest. |
+| 02 | LABIOT | Electrónica. |
+| 03 | LABI40 | Máquinas CNC y herramientas. |
+| 04 | LABSTEAM | Prácticas de química. |
 
-El sistema incluye inicio de sesión, un administrador e instructores, inventario por laboratorio, clasificación por área y subcategoría, artículos individuales o por cantidad y kits. Permite registrar entradas, consumos, traslados, bajas y ajustes por conteo, revisar historiales y exportar reportes CSV. El perfil y el registro de instructores se encuentran en el menú superior de la cuenta.
-
-## Organización del repositorio
+## Estructura
 
 ```text
-src/                    Frontend React
+src/                    Aplicación React y cliente HTTP
 tests/                  Pruebas del frontend
-backend/                API Quarkus y pruebas Java
-despliegue/             Docker Compose, Dockerfiles y base limpia
-docs/                   Documentación del proyecto y contratos de integración
-package.json            Dependencias y comandos del frontend
-package-lock.json       Versiones registradas por npm
+backend/                Servicio Quarkus, pruebas Java y cambios de esquema
+despliegue/             Dockerfiles, Docker Compose e inicialización de PostgreSQL
+docs/                   Guías de desarrollo, API, sesiones y verificación
 ```
 
-## Instalación en Ubuntu
+## Requisitos
 
-Consultar [la guía de instalación](despliegue/README.md). Las imágenes se construyen desde los fuentes. La guía incluye la inicialización de una base limpia, la creación del administrador, la comprobación de servicios y el acceso inicial mediante túnel SSH.
+| Entorno | Requisitos |
+| --- | --- |
+| Desarrollo local | Node.js compatible con `^20.19.0 || >=22.12.0`, npm, JDK 21, Maven 3.9 o posterior y PostgreSQL configurado. |
+| Instalación con contenedores | Ubuntu 24.04, Git, OpenSSL, Docker Engine con Buildx y Docker Compose. Las imágenes de Java, Node.js, Nginx y PostgreSQL están definidas en `despliegue/`. |
 
-Las instrucciones de una instalación nueva no deben aplicarse directamente sobre un VPS ya instalado sin revisar sus datos y configuración. El entorno de prueba desplegado y la versión construida desde los fuentes deben contrastarse antes de una actualización.
+## Ejecutar en desarrollo
 
-## Frontend en desarrollo
+Desde la raíz del repositorio:
 
-Requiere Node.js compatible con `^20.19.0 || >=22.12.0` y npm.
+1. Configure PostgreSQL y complete `backend/.env` a partir de `backend/.env.example`. El ejemplo del backend utiliza el puerto 8081.
+2. En una terminal, inicie el servicio:
 
-```bash
-npm ci
-npm test
-npm run dev
-```
+   ```bash
+   cd backend
+   mvn quarkus:dev
+   ```
 
-El modo predeterminado permite una demostración local. Para trabajar con la API, copiar `.env.example` a `.env.local` y establecer:
+3. En otra terminal, desde la raíz del repositorio, copie `.env.example` a `.env.local` y configure:
 
-```dotenv
-VITE_DATA_MODE=api
-VITE_API_URL=http://127.0.0.1:8081/api
-```
+   ```dotenv
+   VITE_DATA_MODE=api
+   VITE_API_URL=http://127.0.0.1:8081/api
+   ```
 
-El backend local debe estar disponible en ese puerto. Reiniciar Vite después de cambiar estas variables. En modo API, la aplicación consulta PostgreSQL a través del servicio y no utiliza los datos de demostración como respaldo.
+4. Inicie la aplicación:
 
-La contraseña pública de demostración `DemoUSO2026!` corresponde únicamente a la simulación local. No es la contraseña del administrador creado en PostgreSQL ni la del servidor.
+   ```bash
+   npm ci
+   npm run dev
+   ```
 
-## Backend y verificación
+Abra `http://127.0.0.1:5173`. La cuenta inicial se crea siguiendo [la guía de instalación](despliegue/README.md#crear-el-administrador). Los pasos detallados y el modo de demostración están en [Desarrollo local](docs/DESARROLLO.md).
 
-Consultar [backend/README.md](backend/README.md). Requiere Java 21 y Maven 3.9 o posterior.
+## Instalar en Ubuntu
+
+Siga [Instalación y respaldo](despliegue/README.md). La guía construye las imágenes desde el código, inicializa una base limpia y permite crear el administrador. Una instalación existente requiere su propio procedimiento de actualización y respaldo; no se debe reinicializar su base.
+
+## Verificar
 
 ```bash
 npm test
 npm run build
 cd backend
-mvn -B -ntp test
-mvn -B -ntp package
+mvn -B -ntp verify
 ```
 
-Las modificaciones de esquema para marca/modelo y fotografía de perfil están incluidas en `backend/src/main/resources/db/manual` y en la instalación limpia.
+Consulte [Verificación](docs/VERIFICACION.md) para conocer el alcance de las comprobaciones y el recorrido de aceptación de una instalación nueva.
 
-## Documentación y estado
+## Documentación
 
-- [Estado del proyecto y alcance de las pruebas](docs/ESTADO_DEL_PROYECTO.md).
-- [Guía de instalación y respaldo](despliegue/README.md).
-- [Ejecución local e integración](docs/INTEGRACION.md).
-- [Contrato HTTP detallado](docs/README-frontend-integracion.md).
-- [Contrato de API](docs/contrato-api.md).
+El [índice técnico](docs/README.md) reúne las guías vigentes:
+
+- [Desarrollo local](docs/DESARROLLO.md).
+- [Contrato de API](docs/API.md).
+- [Sesiones y cookies](docs/SESIONES.md).
+- [Instalación y respaldo](despliegue/README.md).
+- [Cambios de esquema de una base existente](backend/src/main/resources/db/manual/README.md).
+- [Verificación](docs/VERIFICACION.md).
 - [Procedencia del servicio integrado](backend/ORIGEN.md).
 
-Las capturas y los datos de demostración no representan la distribución final del inventario institucional. La clasificación de los registros reales y la validación de la instalación institucional permanecen pendientes. Este repositorio no incluye contraseñas locales, bases de datos, respaldos, fotografías de usuarios ni el Excel con inventario real.
+Las contraseñas, configuraciones privadas, respaldos, archivos compilados y datos institucionales se mantienen fuera de Git. Los ejemplos del modo demostración son independientes de los datos de una instalación real.

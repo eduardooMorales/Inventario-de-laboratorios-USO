@@ -9,8 +9,8 @@ Requisitos: JDK 21, Maven 3.9 o superior y PostgreSQL configurado con el esquema
 Desde PowerShell, iniciar el backend con las variables de conexión de la instalación local:
 
 ```powershell
-# Cambia a la carpeta del backend que contiene pom.xml.
-cd C:\ruta\al\backend
+# Desde la raíz del repositorio:
+cd backend
 $env:DB_URL = "jdbc:postgresql://localhost:5432/inventario_laboratorios"
 $env:DB_USERNAME = "inventario_app"
 $env:PORT = "8081"
