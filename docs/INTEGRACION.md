@@ -1,89 +1,76 @@
-# Integración del frontend con el backend
+# Desarrollo e integración del sistema
 
-El backend Quarkus ya existe por separado. Esta guía describe el cliente actual implementado en `src/services/api.js`; la referencia detallada del contrato está en `README-frontend-integracion.md`.
+Este repositorio contiene el frontend React en `src/` y el servicio Quarkus en `backend/`. PostgreSQL conserva los usuarios, catálogos, artículos y movimientos. El cliente HTTP actual está en `src/services/api.js`.
 
-Para los requisitos de cookies de sesión, CSRF y CORS del backend, consulta [README-sesion-y-cookies.md](./README-sesion-y-cookies.md).
+## Ejecución local en Windows
 
-## Archivos a revisar primero
+Requiere Node.js compatible con `package.json`, JDK 21, Maven 3.9 o posterior y una base PostgreSQL con el esquema del proyecto.
 
-- `src/services/api.js`: todas las solicitudes HTTP y su URL base.
-- `src/services/index.js`: selecciona modo `demo` o `api`.
-- `src/context.jsx`: recupera la sesión y carga el snapshot tras autenticarse.
-- `src/data/seed.js`: ejemplo completo de los objetos que usan las pantallas y catálogos de interfaz.
-- `src/domain/permissions.js`: roles que interpreta la interfaz.
+En una terminal, desde la raíz del repositorio:
 
-## Configuración local
+```powershell
+cd backend
+```
 
-Copiar `.env.example` a `.env.local`, establecer `VITE_DATA_MODE=api` y ajustar `VITE_API_URL` al prefijo real del servidor. Reiniciar Vite. Las variables `VITE_` son públicas en el navegador; no colocar allí credenciales de PostgreSQL ni secretos.
+Copie `backend/.env.example` a `backend/.env` y complete la contraseña local de PostgreSQL. El ejemplo del backend utiliza `PORT=8081`. Ejecute:
 
-## Solicitudes actuales
+```powershell
+mvn quarkus:dev
+```
+
+En otra terminal, desde la raíz del repositorio, copie `.env.example` a `.env.local` y configure:
+
+```dotenv
+VITE_DATA_MODE=api
+VITE_API_URL=http://127.0.0.1:8081/api
+```
+
+```powershell
+npm ci
+npm run dev
+```
+
+Abra `http://127.0.0.1:5173`. Mantenga el mismo host (`127.0.0.1`) para la aplicación y la API; sus puertos pueden ser distintos. Reinicie Vite si cambia `.env.local`.
+
+Si configura otro `PORT` en Quarkus, actualice `VITE_API_URL` con ese mismo puerto. Sin configurar `PORT`, el backend usa 8080. Las variables `VITE_` son públicas en el navegador y no deben contener credenciales de PostgreSQL.
+
+## Datos y modo de ejecución
+
+`VITE_DATA_MODE=api` utiliza la sesión y los datos del backend. Los errores de conexión se muestran al usuario; el cliente no sustituye una respuesta fallida por datos de demostración.
+
+`VITE_DATA_MODE=demo` utiliza datos de ejemplo del navegador y permite recorrer las pantallas sin la base de datos. Las credenciales de demostración no corresponden al administrador de una instalación real.
+
+## Solicitudes implementadas
 
 Todas las rutas son relativas a `VITE_API_URL`.
 
 | Método | Ruta | Uso |
 | --- | --- | --- |
-| GET | `/auth/me` | Recupera el usuario autenticado; 401 si no hay sesión |
-| POST | `/auth/login` | Recibe `{ email, password }`, devuelve el usuario |
-| POST | `/auth/logout` | Cierra la sesión; admite respuesta 204 |
-| PUT | `/auth/profile` | Recibe `{ name, email, photoUrl }`, devuelve usuario actualizado |
-| GET | `/inventory/snapshot` | Devuelve `{ labs, items, movements, users }` |
-| POST | `/items` | Recibe los datos del artículo y devuelve el artículo creado con `id` |
-| POST | `/movements` | Registra el movimiento y devuelve el resultado confirmado |
-| POST | `/users` | Registra un instructor y devuelve el usuario público |
+| GET | `/health` | Comprobación básica de respuesta del servicio. |
+| POST | `/auth/login` | Autenticar y establecer las cookies de sesión. |
+| GET | `/auth/me` | Recuperar el usuario autenticado. |
+| POST | `/auth/logout` | Invalidar la sesión. |
+| PUT | `/auth/profile` | Actualizar nombre, correo y fotografía del perfil. |
+| GET | `/inventory/snapshot` | Consultar laboratorios, artículos, movimientos y usuarios según permisos. |
+| GET | `/catalogs/inventory` | Obtener los catálogos del formulario de artículos. |
+| POST | `/items` | Registrar un artículo y su existencia inicial. |
+| POST | `/movements` | Registrar una operación del inventario. |
+| POST | `/users` | Registrar una cuenta; la pantalla de administración crea instructores. |
 
-El navegador guarda automáticamente las cookies enviadas por Quarkus porque todas las solicitudes usan `credentials: "include"`. La cookie `INVENTARIO_SESSION` debe ser `HttpOnly` y la configura el backend; `XSRF-TOKEN` debe poder leerse desde el frontend para enviarse como `X-XSRF-TOKEN` en escrituras. El cliente muestra un error explícito si falta ese token.
+El backend devuelve códigos de rol como `ADMIN` e `INSTRUCTOR`, además de `roles`, `permissions` y `laboratoryIds`. El cliente normaliza el rol para las pantallas. La autorización y el alcance de laboratorios se verifican en el servidor.
 
-Vite escucha por defecto en `http://127.0.0.1:5173`; usa también `127.0.0.1` en `VITE_API_URL` para que las cookies pertenezcan al mismo host. No mezcles `localhost` con `127.0.0.1`.
+## Características persistentes
 
-Si las rutas difieren, ajustar el adaptador `api.js`. Si hay endpoints separados para laboratorios, productos y movimientos, `snapshot()` puede consultarlos y construir el objeto que esperan las pantallas.
+- `brand` representa la marca/modelo y se almacena en `articulos.marca_modelo` (hasta 100 caracteres).
+- `photoUrl` del perfil admite una imagen PNG, JPEG o WebP en data URL, hasta 1 MB, y se almacena en `usuarios.foto_perfil`. Una cadena vacía elimina la fotografía.
+- El snapshot incluye `tracksLots`, `tracksExpiration`, `usableQuantity` y `expiredQuantity` para interpretar las existencias y sus lotes.
+- Los artículos se consultan por laboratorio. Las operaciones confirmadas se reflejan en sus existencias y en el historial.
 
-## Formato para las pantallas
+Las columnas de marca/modelo y fotografía están incluidas en la instalación limpia y tienen scripts para una base existente en `backend/src/main/resources/db/manual/`.
 
-Los IDs se comparan con valores de las rutas del navegador. Convertir a strings todos los IDs y sus referencias (`id`, `labId`, `itemId`, etc.) si el backend devuelve números. Las cantidades deben ser números.
+## Referencias
 
-Usuario de sesión y respuesta del login:
-
-```json
-{
-  "id": "1",
-  "name": "Nombre del administrador",
-  "email": "correo@universidad.edu.sv",
-  "role": "admin",
-  "active": true,
-  "photoUrl": ""
-}
-```
-
-`role` debe ser `admin` o `instructor`. Mapear los nombres o códigos del backend cuando sean diferentes. No devolver contraseñas ni hashes.
-
-El snapshot utiliza cuatro arrays: `labs`, `items`, `movements` y `users`. Usar arrays vacíos cuando no haya registros. `users` corresponde a la administración de instructores; para un instructor se puede devolver vacío. La forma completa de laboratorios, artículos y movimientos está en `src/data/seed.js` y en el contrato adjunto.
-
-Los laboratorios tienen `locations` como array de nombres y `storageType` (`bodega` o `uso_directo`). El cuarto laboratorio mantiene inventario aunque no tenga bodega. La interfaz muestra Laboratorios.
-
-Los artículos incluyen `area`, `category`, `capacity`, `material` y, para kits, `kitKind` y `kitContents`. Un kit se contabiliza completo con unidad `kit`. Estados persistentes permitidos: `Disponible`, `Dañado`, `Dado de baja`. Las alertas de mínimo y vencimiento las calcula la interfaz.
-
-## Autenticación y CORS
-
-El cliente actual envía `credentials: include` y está preparado para sesión con cookies. Si el backend usa JWT, adaptar la autenticación, restauración de sesión y encabezados en `api.js` según su implementación.
-
-Cuando los orígenes son distintos, el servidor debe aceptar el origen exacto que muestre Vite y, para cookies, permitir credenciales. No combinar credenciales con origen `*`. Usar el mismo nombre de host durante la prueba (`localhost` o `127.0.0.1`) y verificar la política de cookies del servidor.
-
-Los errores se esperan en JSON con `{ "message": "Descripción del error" }`. Adaptar su lectura si el backend usa otro formato.
-
-## Operaciones y permisos
-
-El administrador gestiona artículos, movimientos y registro de instructores. El instructor actualmente consulta y registra consumos. El backend debe validar los permisos de todas las solicitudes y resolver las operaciones de stock de forma transaccional.
-
-Las reglas locales del modo demo orientan la interfaz; la autorización y la integridad del inventario corresponden al servidor.
-
-## Recorrido de comprobación
-
-1. Iniciar sesión con una cuenta real del backend y recargar la página para comprobar la restauración de la sesión.
-2. Consultar los cuatro laboratorios y recorrerlos con las flechas; cada uno muestra sus propios artículos.
-3. Registrar un artículo y un movimiento. Comprobar el saldo actualizado y el historial.
-4. Revisar faltantes bajo el mínimo y exportar un CSV.
-5. Editar el perfil y registrar un instructor como administrador.
-6. Iniciar sesión como instructor y confirmar sus permisos en el servidor.
-7. Cerrar sesión y comprobar que se pierde el acceso a las pantallas privadas.
-
-La conexión debe validarse contra el backend y PostgreSQL reales antes de considerarla aprobada. Ejecutar el recorrido de comprobación de esta guía y resolver cualquier diferencia de DTO observada.
+- [Contrato detallado](README-frontend-integracion.md).
+- [Sesiones y cookies](README-sesion-y-cookies.md).
+- [Instalación nueva en Ubuntu](../despliegue/README.md).
+- [Comprobaciones y estado de la instalación](ESTADO_DEL_PROYECTO.md).

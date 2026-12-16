@@ -379,8 +379,9 @@ components:
           format: email
         photoUrl:
           type: string
-          description: Debe ser vacío porque el esquema SQL actual no tiene una columna para fotografías.
-      required: [name, email, photoUrl]
+          maxLength: 1500000
+          description: Fotografía de perfil PNG, JPEG o WebP en data URL, hasta 1 MB decodificado. Cadena vacía para eliminar; omitir para conservar.
+      required: [name, email]
     CreateUserRequest:
       type: object
       properties:
@@ -477,9 +478,20 @@ components:
           type: string
         brand:
           type: string
-          description: El esquema SQL actual no almacena marca; al crear, un valor no vacío se rechaza.
+          maxLength: 100
+          description: Marca/modelo conservada en articulos.marca_modelo.
         description:
           type: string
+        tracksLots:
+          type: boolean
+        tracksExpiration:
+          type: boolean
+        usableQuantity:
+          type: number
+          description: Existencia utilizable de los lotes activos sin vencer, o saldo total cuando no hay control por lote.
+        expiredQuantity:
+          type: number
+          description: Existencia de los lotes vencidos.
       required: [id, code, name, type, area, category, mode, labId, location, quantity, unit, minimum, status]
     CreateItemRequest:
       type: object
@@ -527,7 +539,8 @@ components:
           type: string
         brand:
           type: string
-          description: Debe estar vacío porque el esquema SQL actual no contiene un campo de marca.
+          maxLength: 100
+          description: Marca/modelo opcional; se almacena junto al artículo.
         lot:
           type: string
         expiration:

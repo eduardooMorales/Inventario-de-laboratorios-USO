@@ -1,10 +1,10 @@
 # Integración del frontend con Inventario API
 
-Este documento describe el contrato que implementa actualmente el backend Quarkus. Es la referencia para conectar React/Vite; no asumir rutas adicionales a las enumeradas aquí. La especificación OpenAPI disponible al ejecutar el backend es `GET /api/q/openapi`.
+Este documento describe el contrato que implementa actualmente el backend Quarkus. Es la referencia para conectar React/Vite; no asumir rutas adicionales a las enumeradas aquí. En desarrollo, la especificación OpenAPI está disponible en `GET /api/q/openapi`. El proxy de la instalación Docker bloquea `/api/q/` y deshabilita Swagger UI.
 
 ## 1. Ejecutar y configurar
 
-Requisitos: JDK 21, Maven 3.9 o superior y PostgreSQL configurado con el esquema y los permisos documentados en `README - BD.md`.
+Requisitos: JDK 21, Maven 3.9 o superior y PostgreSQL configurado con el esquema y los permisos del proyecto. La instalación limpia y el alta del administrador están documentadas en [despliegue/README.md](../despliegue/README.md).
 
 Desde PowerShell, iniciar el backend con las variables de conexión de la instalación local:
 
@@ -13,20 +13,21 @@ Desde PowerShell, iniciar el backend con las variables de conexión de la instal
 cd C:\ruta\al\backend
 $env:DB_URL = "jdbc:postgresql://localhost:5432/inventario_laboratorios"
 $env:DB_USERNAME = "inventario_app"
+$env:PORT = "8081"
 $env:DB_PASSWORD = "<contraseña-local>"
 mvn quarkus:dev
 ```
 
-La aplicación escucha por defecto en `http://localhost:8080` y publica la API bajo `/api`.
+Con `PORT=8081`, la aplicación escucha en `http://127.0.0.1:8081` y publica la API bajo `/api`. Sin configurar `PORT`, el valor predeterminado es 8080.
 
 En el proyecto React/Vite:
 
 ```dotenv
 VITE_DATA_MODE=api
-VITE_API_URL=http://127.0.0.1:8080/api
+VITE_API_URL=http://127.0.0.1:8081/api
 ```
 
-Reiniciar Vite después de modificar el `.env`. Swagger UI está en `http://localhost:8080/api/q/swagger-ui/`; el documento OpenAPI está en `http://localhost:8080/api/q/openapi`.
+Reiniciar Vite después de modificar el `.env`. Swagger UI está en `http://127.0.0.1:8081/api/q/swagger-ui/`; el documento OpenAPI está en `http://127.0.0.1:8081/api/q/openapi`.
 
 `GET /api/health` solo comprueba que la aplicación responde; no confirma por sí mismo que la base de datos esté disponible. La primera llamada autenticada a `/api/inventory/snapshot` también valida conexión, sesión y permisos.
 
@@ -41,7 +42,7 @@ La autenticación es una sesión de servidor, no un JWT ni un bearer token:
 - `XSRF-TOKEN` no es `HttpOnly`. En cada solicitud de escritura protegida, copiar su valor al encabezado `X-XSRF-TOKEN`.
 - La sesión dura hasta 8 horas. Se guarda en memoria: reiniciar Quarkus invalida las sesiones y el backend debe ejecutarse como una sola instancia.
 - En desarrollo, las cookies no requieren `Secure`. En producción se habilita `Secure` y el frontend debe usar HTTPS.
-- En el flujo local documentado, abrir Vite en `http://127.0.0.1:5173` y usar `http://127.0.0.1:8080/api` para la API; no alternar entre `localhost` y `127.0.0.1`.
+- En el flujo local documentado, abrir Vite en `http://127.0.0.1:5173` y usar `http://127.0.0.1:8081/api` para la API; no alternar entre `localhost` y `127.0.0.1`.
 
 El backend exige `credentials: "include"` en `fetch`. CORS está habilitado para `http://localhost:5173` y `http://127.0.0.1:5173`, con credenciales. Si Vite utiliza otro origen/puerto, debe agregarse ese origen explícitamente en `quarkus.http.cors.origins`; no usar `*` con cookies.
 
@@ -62,7 +63,7 @@ async function apiRequest(path, { method = "GET", body } = {}) {
   const write = !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase());
 
   if (body !== undefined) headers.set("Content-Type", "application/json");
-  if (write) {
+  if (write && path !== "/auth/login") {
     const csrf = readCookie("XSRF-TOKEN");
     if (!csrf) throw new Error("Falta la cookie XSRF-TOKEN; inicia sesión nuevamente.");
     headers.set("X-XSRF-TOKEN", csrf);
@@ -231,7 +232,7 @@ La respuesta no incluye la contraseña, su hash ni el identificador de sesión. 
 }
 ```
 
-Devuelve el usuario público actualizado. `name` y `email` son obligatorios; el email debe ser único. La base actual no almacena fotografías: enviar `photoUrl` vacío. Un valor no vacío produce `422`.
+Devuelve el usuario público actualizado. `name` y `email` son obligatorios; el email debe ser único. `photoUrl` admite una imagen PNG, JPEG o WebP en data URL de hasta 1 MB y se conserva en `usuarios.foto_perfil`. Una cadena vacía elimina la fotografía; omitir el campo conserva la existente. El servidor valida formato, firma y tamaño de la imagen.
 
 Respuesta `200`: mismo esquema `PublicUserDto` de `/auth/me`.
 
@@ -280,7 +281,7 @@ Ejemplo de elemento de `labs`:
 ```json
 {
   "id": "1",
-  "name": "Laboratorio 1",
+  "name": "Laboratorio 01 LATI",
   "code": "LAB-01",
   "description": null,
   "storageName": "Bodega 1",
@@ -318,7 +319,9 @@ Cada artículo tiene:
 }
 ```
 
-Los IDs de artículo son cadenas: `inv-<id>` para una existencia y `individual-<id>` para un bien serializado. `labId` es el identificador de laboratorio convertido a cadena. `category` en el DTO corresponde a la subcategoría del artículo. `brand` siempre está vacío porque la base no tiene dónde persistirlo. Si una existencia tiene varios lotes, el snapshot actualmente expone solo el primer lote para ese inventario; no tratar ese campo como lista completa de lotes.
+Los IDs de artículo son cadenas: `inv-<id>` para una existencia y `individual-<id>` para un bien serializado. `labId` es el identificador de laboratorio convertido a cadena. `category` corresponde a la subcategoría. `brand` conserva la marca/modelo almacenada en `articulos.marca_modelo`.
+
+El DTO también incluye `tracksLots`, `tracksExpiration`, `usableQuantity` y `expiredQuantity`. Para artículos con lotes, `usableQuantity` suma las cantidades de lotes activos sin vencer y `expiredQuantity` las de lotes vencidos. `quantity` es el saldo total. Los campos `lot` y `expiration` representan un lote de referencia, priorizando lotes activos con saldo utilizable y vencimiento más próximo; no representan una lista completa de lotes.
 
 Cada movimiento contiene `id`, `code`, `date` (ISO 8601), `operation`, `itemId`, `itemName`, `labId`, `labName`, `location`, `quantity`, `delta`, `unit`, `previous`, `next`, `reason`, `user`, `destinationLabId`, `destinationLocation` y `destinationItemId`. Los campos de destino pueden ser `null` para operaciones que no son traslados o cuando el destino queda fuera del alcance visible. No recalcular ni usar el historial como saldo: el saldo vigente es `items[].quantity`.
 
@@ -461,7 +464,7 @@ Campos requeridos: `name`, `code`, `type`, `area`, `category`, `mode`, `unit`, `
 |---|---|---:|---|
 | `name`, `code`, `type`, `area`, `category`, `mode`, `unit`, `labId`, `location`, `status` | string | Sí | `code` máximo 40; `name` máximo 150. |
 | `quantity`, `minimum` | number | Sí | No negativos; máximo seis decimales; cantidad inicial mayor que cero para `mode: "cantidad"`. |
-| `capacity`, `material`, `kitKind`, `kitContents`, `serial`, `brand`, `lot`, `expiration`, `description` | string o `null` | No | `description` máximo 1000; `brand` debe estar vacío; vencimiento `AAAA-MM-DD`. |
+| `capacity`, `material`, `kitKind`, `kitContents`, `serial`, `brand`, `lot`, `expiration`, `description` | string o `null` | No | `description` máximo 1000; `brand` máximo 100; vencimiento `AAAA-MM-DD`. |
 
 Reglas relevantes:
 
@@ -473,7 +476,7 @@ Reglas relevantes:
 - Unidades disponibles dependen del catálogo SQL: `unidad`/`UND`, `kit`/`KIT`, `caja`/`CJA`, `litro`/`L`, `mililitro`/`mL`, `kilogramo`/`kg`, `gramo`/`g`, `metro`/`m` y otras unidades que existan en `unidades_medida`.
 - Máximo seis decimales; el backend rechaza fracciones si la unidad no las permite.
 - Para controlar lote, enviar `lot`. Para controlar vencimiento, enviar también `expiration` con formato `AAAA-MM-DD`; vencimiento sin lote no es válido.
-- `brand` no se puede persistir: omitirlo o enviarlo vacío. La API no guarda fotografías.
+- `brand` es opcional y conserva la marca/modelo del artículo. La fotografía pertenece al perfil del usuario y se actualiza mediante `/auth/profile`.
 
 Devuelve `201` con el siguiente esquema `ItemDto` y el `id` que debe reutilizarse como `itemId` en movimientos:
 
@@ -648,9 +651,9 @@ No deducir éxito de una respuesta HTTP fallida: `fetch` solo rechaza por errore
 6. Después de una escritura correcta, usar el DTO de respuesta para confirmación y volver a cargar el snapshot para sincronizar.
 7. Al cerrar sesión, llamar `POST /auth/logout` con CSRF y limpiar el estado local aunque la respuesta sea `204`.
 
-## 7. Limitaciones actuales
+## 7. Alcance y configuración
 
-- La base no permite persistir fotografías ni marcas; los valores no vacíos se rechazan.
+- La base conserva marca/modelo de artículos y fotografía de perfil. Las columnas están incluidas en la instalación limpia; para una base anterior están disponibles los scripts manuales en `backend/src/main/resources/db/manual/`.
 - Los préstamos/devoluciones no tienen endpoints en esta versión.
 - `GET /catalogs/inventory` es el catálogo de lectura para el formulario de artículos; no hay endpoints separados de detalle individual.
 - Los catálogos válidos (áreas, subcategorías, tipos, unidades y ubicaciones) deben coincidir con la base configurada.

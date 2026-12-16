@@ -72,7 +72,8 @@ Las modificaciones de esquema para marca/modelo y fotografía de perfil están i
 
 - [Estado del proyecto y alcance de las pruebas](docs/ESTADO_DEL_PROYECTO.md).
 - [Guía de instalación y respaldo](despliegue/README.md).
-- [Guía de integración del frontend](docs/README-frontend-integracion.md).
+- [Ejecución local e integración](docs/INTEGRACION.md).
+- [Contrato HTTP detallado](docs/README-frontend-integracion.md).
 - [Contrato de API](docs/contrato-api.md).
 - [Procedencia del servicio integrado](backend/ORIGEN.md).
 
