@@ -1,0 +1,96 @@
+name: inventario-uso
+services:
+  db:
+    image: postgres:18.7-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: inventario_laboratorios
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Ejecuta bash preparar.sh}
+      INVENTARIO_APP_PASSWORD: ${DB_PASSWORD:?Ejecuta bash preparar.sh}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+      TZ: America/El_Salvador
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    networks: [datos]
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /var/lib/postgresql/.inventario-inicializado && pg_isready -h 127.0.0.1 -U postgres -d inventario_laboratorios"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 30s
+    mem_limit: 1024m
+    logging: &logs
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+  api:
+    image: inventario-api:github-20261216
+    build:
+      context: ..
+      dockerfile: despliegue/api/Dockerfile
+    restart: unless-stopped
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/inventario_laboratorios
+      DB_USERNAME: inventario_app
+      DB_PASSWORD: ${DB_PASSWORD:?Ejecuta bash preparar.sh}
+      PORT: '8080'
+      SESSION_COOKIE_SECURE: 'false'
+      QUARKUS_HTTP_CORS_ENABLED: 'false'
+      QUARKUS_SWAGGER_UI_ALWAYS_INCLUDE: 'false'
+      TZ: America/El_Salvador
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [datos, aplicacion]
+    healthcheck:
+      test: ["CMD", "java", "-cp", "/app/tools", "ComprobarApi"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    mem_limit: 1024m
+    logging: *logs
+  web:
+    image: inventario-web:github-20261216
+    build:
+      context: ..
+      dockerfile: despliegue/web/Dockerfile
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:8080:80'
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [aplicacion]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    mem_limit: 128m
+    logging: *logs
+  crear-admin:
+    image: inventario-api:github-20261216
+    profiles: [herramientas]
+    entrypoint: ["java", "-cp", "/app/tools:/app/lib/main/*", "CrearAdministrador"]
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/inventario_laboratorios
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Ejecuta bash preparar.sh}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [datos]
+    stdin_open: true
+    tty: true
+    mem_limit: 256m
+    logging: *logs
+networks:
+  datos:
+    internal: true
+  aplicacion:
+volumes:
+  postgres_data:

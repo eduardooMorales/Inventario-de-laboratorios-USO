@@ -1,0 +1,731 @@
+openapi: 3.0.3
+info:
+  title: Inventario de Laboratorios API
+  version: 1.0.0
+  description: |
+    Contrato del backend de inventario para la Universidad de Sonsonate.
+    Los roles y permisos se obtienen de usuarios_roles, roles, permisos y
+    roles_permisos. INVENTARIO_SESSION es una sesión HttpOnly y las escrituras
+    protegidas requieren el token XSRF-TOKEN en X-XSRF-TOKEN.
+servers:
+  - url: /api
+    description: API local
+tags:
+  - name: Autenticación
+  - name: Usuarios
+  - name: Inventario
+  - name: Catálogos
+  - name: Artículos
+  - name: Movimientos
+  - name: Sistema
+paths:
+  /health:
+    get:
+      tags: [Sistema]
+      summary: Comprobar que la aplicación está disponible
+      operationId: getHealth
+      responses:
+        "200":
+          description: Aplicación disponible
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: UP
+                required: [status]
+  /auth/login:
+    post:
+      tags: [Autenticación]
+      summary: Iniciar sesión
+      description: Público. En caso de éxito establece una cookie de sesión HttpOnly.
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Sesión iniciada
+          headers:
+            Set-Cookie:
+              description: Cookies INVENTARIO_SESSION (HttpOnly) y XSRF-TOKEN para las siguientes escrituras protegidas.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicUser"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /auth/me:
+    get:
+      tags: [Autenticación]
+      summary: Obtener el usuario de la sesión actual
+      operationId: getCurrentUser
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Usuario autenticado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicUser"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /auth/logout:
+    post:
+      tags: [Autenticación]
+      summary: Cerrar la sesión actual
+      operationId: logout
+      security:
+        - SessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "204":
+          description: Sesión invalidada
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /auth/profile:
+    put:
+      tags: [Autenticación]
+      summary: Actualizar el perfil del administrador autenticado
+      description: Requiere el permiso USUARIOS en la base de datos. El usuario se obtiene de la sesión.
+      operationId: updateProfile
+      security:
+        - SessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileRequest"
+      responses:
+        "200":
+          description: Perfil actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicUser"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /users:
+    post:
+      tags: [Usuarios]
+      summary: Crear una cuenta de usuario
+      description: Requiere USUARIOS. Acepta varios roles y laboratorios existentes; ADMIN no se asigna desde este endpoint.
+      operationId: createUser
+      security:
+        - SessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+      responses:
+        "201":
+          description: Usuario creado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicUser"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /inventory/snapshot:
+    get:
+      tags: [Inventario]
+      summary: Obtener la instantánea de laboratorios, artículos e historial
+      description: Requiere CONSULTAR. Los laboratorios y artículos se filtran por usuarios_laboratorios, salvo ADMIN. Movimientos requieren TRAZABILIDAD y usuarios requieren USUARIOS.
+      operationId: getInventorySnapshot
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Datos del inventario
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventorySnapshot"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /catalogs/inventory:
+    get:
+      tags: [Catálogos]
+      summary: Obtener catálogos para registrar artículos
+      description: Requiere una sesión válida y el permiso ARTICULOS. Devuelve únicamente áreas, categorías, subcategorías y atributos activos.
+      operationId: getInventoryCatalog
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Catálogos de inventario
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryCatalog"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /items:
+    post:
+      tags: [Artículos]
+      summary: Registrar un artículo y su movimiento inicial
+      description: Requiere ARTICULOS. Artículo, existencia, lote y movimiento inicial se guardan en una transacción.
+      operationId: createItem
+      security:
+        - SessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateItemRequest"
+      responses:
+        "201":
+          description: Artículo registrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /movements:
+    post:
+      tags: [Movimientos]
+      summary: Registrar una operación de inventario
+      description: Entrada requiere ARTICULOS; Consumo requiere CONSUMOS; Traslado, Baja y Ajuste por conteo requieren AJUSTAR. Los permisos se consultan en la base de datos.
+      operationId: createMovement
+      security:
+        - SessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MovementRequest"
+      responses:
+        "201":
+          description: Movimiento registrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Movement"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+components:
+  parameters:
+    CsrfToken:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      description: Debe coincidir con la cookie XSRF-TOKEN establecida al iniciar sesión.
+      schema:
+        type: string
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: INVENTARIO_SESSION
+  responses:
+    BadRequest:
+      description: Solicitud inválida
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    Unauthorized:
+      description: No existe una sesión válida
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    Forbidden:
+      description: La sesión no tiene permiso para esta operación
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    NotFound:
+      description: Recurso inexistente
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    Conflict:
+      description: El recurso o el saldo entra en conflicto
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    UnprocessableEntity:
+      description: Validación de negocio fallida
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+  schemas:
+    ApiError:
+      type: object
+      properties:
+        message:
+          type: string
+      required: [message]
+      example:
+        message: La cantidad supera las existencias disponibles.
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+      required: [email, password]
+    PublicUser:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [ADMIN, INSTRUCTOR, ENCARGADO_INVENTARIO, AUDITOR]
+          description: Rol principal para compatibilidad. Usar roles para mostrar todos los roles asignados.
+        roles:
+          type: array
+          items:
+            type: string
+            enum: [ADMIN, INSTRUCTOR, ENCARGADO_INVENTARIO, AUDITOR]
+        permissions:
+          type: array
+          description: Permisos efectivos obtenidos de permisos y roles_permisos.
+          items:
+            type: string
+        laboratoryIds:
+          type: array
+          description: Laboratorios activos asignados al usuario.
+          items:
+            type: string
+        active:
+          type: boolean
+        photoUrl:
+          type: string
+      required: [id, name, email, role, roles, permissions, laboratoryIds, active, photoUrl]
+    UpdateProfileRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        photoUrl:
+          type: string
+          description: Debe ser vacío porque el esquema SQL actual no tiene una columna para fotografías.
+      required: [name, email, photoUrl]
+    CreateUserRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          minLength: 10
+        roles:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: [INSTRUCTOR, ENCARGADO_INVENTARIO, AUDITOR]
+        laboratoryIds:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            pattern: "^[0-9]+$"
+      required: [name, email, password, roles]
+    Laboratory:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        code:
+          type: string
+        description:
+          type: string
+        storageName:
+          type: string
+        storageType:
+          type: string
+          enum: [bodega, uso_directo]
+        locations:
+          type: array
+          items:
+            type: string
+      required: [id, name, code, storageName, storageType, locations]
+    Item:
+      type: object
+      properties:
+        id:
+          type: string
+          description: inv-<id> para existencias o individual-<id> para bienes serializados.
+        code:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+        area:
+          type: string
+        category:
+          type: string
+        capacity:
+          type: string
+        material:
+          type: string
+        kitKind:
+          type: string
+          nullable: true
+        kitContents:
+          type: string
+        mode:
+          type: string
+          enum: [individual, cantidad]
+        labId:
+          type: string
+        location:
+          type: string
+        quantity:
+          type: number
+        unit:
+          type: string
+        minimum:
+          type: number
+        status:
+          type: string
+        lot:
+          type: string
+        expiration:
+          type: string
+          format: date
+        serial:
+          type: string
+        brand:
+          type: string
+          description: El esquema SQL actual no almacena marca; al crear, un valor no vacío se rechaza.
+        description:
+          type: string
+      required: [id, code, name, type, area, category, mode, labId, location, quantity, unit, minimum, status]
+    CreateItemRequest:
+      type: object
+      description: El servidor genera id y fecha de creación.
+      properties:
+        code:
+          type: string
+          maxLength: 40
+        name:
+          type: string
+          maxLength: 150
+        type:
+          type: string
+        area:
+          type: string
+        category:
+          type: string
+        capacity:
+          type: string
+        material:
+          type: string
+        kitKind:
+          type: string
+          nullable: true
+        kitContents:
+          type: string
+        mode:
+          type: string
+          enum: [individual, cantidad]
+        unit:
+          type: string
+        quantity:
+          type: number
+          multipleOf: 0.000001
+        minimum:
+          type: number
+          multipleOf: 0.000001
+        labId:
+          type: string
+        location:
+          type: string
+        status:
+          type: string
+        serial:
+          type: string
+        brand:
+          type: string
+          description: Debe estar vacío porque el esquema SQL actual no contiene un campo de marca.
+        lot:
+          type: string
+        expiration:
+          type: string
+          format: date
+        description:
+          type: string
+          maxLength: 1000
+      required: [code, name, type, area, category, mode, unit, quantity, minimum, labId, location, status]
+    Movement:
+      type: object
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        date:
+          type: string
+          format: date-time
+        operation:
+          type: string
+        itemId:
+          type: string
+        itemName:
+          type: string
+        labId:
+          type: string
+        labName:
+          type: string
+        location:
+          type: string
+        quantity:
+          type: number
+        delta:
+          type: number
+        unit:
+          type: string
+        previous:
+          type: number
+        next:
+          type: number
+        reason:
+          type: string
+        user:
+          type: string
+        destinationLabId:
+          type: string
+          nullable: true
+        destinationLocation:
+          type: string
+        destinationItemId:
+          type: string
+          nullable: true
+      required: [id, code, date, operation, itemId, itemName, labId, labName, location, quantity, delta, unit, previous, next, reason, user]
+    InventorySnapshot:
+      type: object
+      properties:
+        labs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Laboratory"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+        movements:
+          type: array
+          items:
+            $ref: "#/components/schemas/Movement"
+        users:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicUser"
+      required: [labs, items, movements, users]
+    MovementRequest:
+      type: object
+      properties:
+        itemId:
+          type: string
+        operation:
+          type: string
+          enum: [Entrada, Consumo, Traslado, Baja, Ajuste por conteo]
+        quantity:
+          type: number
+          multipleOf: 0.000001
+          description: Debe ser mayor que cero, excepto en Ajuste por conteo.
+        reason:
+          type: string
+        destinationLabId:
+          type: string
+        destinationLocation:
+          type: string
+        lot:
+          type: string
+          description: Requerido para Entrada si el artículo controla lotes.
+        expiration:
+          type: string
+          format: date
+          nullable: true
+          description: Requerido si el artículo controla vencimiento; formato AAAA-MM-DD.
+      required: [itemId, operation, quantity, reason]
+    InventoryCatalog:
+      type: object
+      properties:
+        areas:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogArea"
+        articleTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogArticleType"
+        units:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogUnit"
+      required: [areas, articleTypes, units]
+    CatalogArea:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogCategory"
+      required: [id, name, categories]
+    CatalogCategory:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        subcategories:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogSubcategory"
+      required: [id, name, subcategories]
+    CatalogSubcategory:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        attributes:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogAttribute"
+      required: [id, name, attributes]
+    CatalogAttribute:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        dataType:
+          type: string
+          description: Tipo definido en atributos.tipo_dato, por ejemplo NUMERICO o TEXTO.
+        required:
+          type: boolean
+        unit:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            abbreviation:
+              type: string
+          required: [id, name, abbreviation]
+      required: [id, name, dataType, required, unit]
+    CatalogArticleType:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        allowsLoans:
+          type: boolean
+        consumable:
+          type: boolean
+      required: [id, name, allowsLoans, consumable]
+    CatalogUnit:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        abbreviation:
+          type: string
+        allowsDecimals:
+          type: boolean
+      required: [id, name, abbreviation, allowsDecimals]

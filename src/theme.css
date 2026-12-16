@@ -1,0 +1,126 @@
+/* Superficies neutras, un acento institucional y rojo para faltantes. */
+:root {
+  --bg: #f3f5f7;
+  --line: #e0e5eb;
+  --pale: #edf2f8;
+  --mint: #edf5ef;
+  --cream: #fbf3e4;
+  --red: #b42332;
+  --radius: 12px;
+}
+.app-main { background: var(--bg); }
+.sidebar { background: #f8f9fb; border-right-color: var(--line); }
+.sidebar .brand { border-bottom-color: var(--line); }
+.nav-link { color: #5b687a; }
+.nav-link:hover { background: #eef1f5; }
+.nav-link.active { background: #e9eff7; color: #254e7c; box-shadow: inset 3px 0 0 #42668e; }
+.sidebar-info { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 20px 0 0; }
+.topbar { background: #fff; border-bottom-color: var(--line); }
+.topbar-left { color: #596b7e; }
+.account-trigger { background: #f8f9fb; border-color: #e5e9ef; }
+.account-trigger:hover, .account-trigger-open { background: #edf2f8; border-color: #d4dfed; }
+.avatar, .profile-photo { background: #e9eff7; color: #35577d; }
+.demo-indicator > span { background: #8d9ba9; }
+.page-heading { padding: 0; background: none; border: 0; }
+.page-heading h1, .section-heading h2 { color: var(--ink); }
+.page-heading .eyebrow { color: #536f90; }
+.inventory-heading {
+  padding: 0 0 22px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+}
+.inventory-heading .page-heading { margin: 0; }
+.lab-switcher { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.lab-switch-arrow.button { width: 42px; height: 42px; min-height: 42px; padding: 0; border-radius: 10px; }
+.lab-switch-arrow:disabled { background: #eef0f3; color: #8d98a6; border-color: #e0e5eb; box-shadow: none; opacity: .65; }
+.lab-switch-position { color: #344b63; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lab-switch-position > span { color: #9aa6b4; margin: 0 4px; font-weight: 400; }
+.lab-card { background: #fff; border: 1px solid var(--line); box-shadow: 0 2px 6px #172b4603; }
+.lab-card:hover { border-color: #b8c9dc; box-shadow: 0 5px 16px #172b4609; }
+.lab-card h3 { color: #273d55; }
+.lab-card .badge { background: #eef2f7; color: #536b85; letter-spacing: .4px; }
+.lab-card .text-link { padding-top: 12px; border-top: 1px solid #edf0f4; width: 100%; display: flex; justify-content: space-between; }
+.lab-card .low-stock-text { font-size: 12px; }
+.low-stock-text { color: var(--red); font-weight: 500; }
+.low-stock-banner { background: #fff7f7; border-color: #efd1d5; box-shadow: inset 3px 0 0 #c23b49; }
+.low-stock-count { background: #f8e1e4; color: var(--red); }
+.low-stock-copy h2 { color: #a02634; }
+.low-stock-copy p { color: #8c5660; }
+.low-stock-banner .button { background: #fff; color: #a02634; border-color: #e8c4ca; }
+.low-stock-banner .button:hover { background: #f9e9ec; }
+.low-stock-clear { background: #fafbfc; border-color: var(--line); box-shadow: none; }
+.low-stock-clear .low-stock-count { background: #edf0f4; color: #52667c; }
+.low-stock-clear .low-stock-copy h2 { color: #344b63; }
+.low-stock-clear .low-stock-copy p { color: var(--muted); }
+.low-stock-clear .button { background: #fff; color: #3b5d83; border-color: var(--line); }
+.low-stock-clear .button:hover { background: #edf2f8; }
+.priority, .recent { background: #fff; border: 1px solid var(--line); }
+.priority h2, .recent h2 { color: #344b63; }
+.button-secondary { background: #fff; border-color: #dce3ec; color: #365c87; }
+.button-secondary:hover { background: #edf2f8; border-color: #bbcee3; }
+.tabs { gap: 6px; }
+.tab { background: transparent; color: #66788c; }
+.tab.active { background: #e5edf7; color: #254e7c; box-shadow: none; }
+.tab:hover:not(.active) { background: #edf0f4; }
+.table-wrap { border-color: var(--line); }
+thead { background: #edf1f6; color: #62748a; }
+tbody tr:nth-child(even) { background: #fafbfd; }
+tbody tr:hover { background: #f1f5fa; }
+.badge-green { background: #edf5ef; color: #39704c; }
+.badge-amber { background: #fbf3e4; color: #8b682d; }
+.badge-red { background: #fbe9ec; color: var(--red); }
+.stock-card { background: #fafbfc; border-color: var(--line); }
+.report-card { background: #fff; border: 1px solid var(--line); }
+.report-card.selected { border-color: #9bb4d1; background: #f7f9fc; }
+.login-brand { background: #f1f4f8; }
+.login-message h1 { color: #294765; }
+.login-panel { background: #fafbfc; border-left-color: var(--line); }
+.login-form { border: 1px solid var(--line); box-shadow: 0 10px 40px #172b4606; }
+.lab-numbers { background: #e9eef4; border-color: #dbe3ed; color: #58718c; }
+.demo-account-buttons button { background: #fff; border-color: var(--line); }
+
+/* Legibilidad y espaciado: se conservan los colores institucionales. */
+.page-heading .muted,
+.section-heading .muted,
+.low-stock-copy p { font-size: 13px; }
+.lab-card .muted,
+.lab-card .low-stock-text { font-size: 13px; }
+.lab-counts { display: flex; flex-direction: column; gap: 2px; }
+.lab-card .badge { font-size: 11px; }
+
+table { font-size: 14px; }
+th { font-size: 11px; }
+td { color: var(--ink); }
+.table-code { font-size: 12px; line-height: 1.6; }
+.cell-title { font-size: 14px; }
+.table-wrap .badge { font-size: 12px; }
+.pagination .muted { font-size: 13px; }
+
+.dashboard-bottom { align-items: start; }
+.priority,
+.recent { min-height: 0; gap: 16px; }
+.priority .small { font-size: 13px; }
+.priority .positive { font-size: 14px; }
+.priority .button { margin-top: 0; }
+.alert-item { width: 100%; font-size: 14px; gap: 4px; }
+.alert-item small { font-size: 12px; }
+.recent-list { gap: 0; }
+.recent-list li {
+  grid-template-columns: 140px minmax(0, 1fr) auto;
+  gap: 16px;
+  padding: 12px 0;
+  font-size: 14px;
+  line-height: 1.6;
+  border-bottom: 1px solid var(--line);
+}
+.recent-list li:first-child { padding-top: 0; }
+.recent-list li:last-child { padding-bottom: 0; border-bottom: 0; }
+.recent-list li > span { color: var(--ink); overflow-wrap: anywhere; }
+.recent-list time { font-size: 12px; }
+.recent-list strong { font-size: 13px; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 900px) {
+  .recent-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .recent-list time { grid-column: 1 / -1; }
+}
